@@ -24,7 +24,7 @@ public class FishStore : MonoBehaviour
             Random.InitState(timeSeed);
             for( int bowlIndex = 0; bowlIndex < storeFishBowls.Count; bowlIndex++ )
             {
-                var fishId = ( timeSeed + bowlIndex ).ToString();
+                var fishId = timeSeed.ToString() + bowlIndex.ToString();
                 var fish = FishSpawner.Singleton.GenerateFish();
 
                 // Only spawn a fish if one with the same ID has not been generated before

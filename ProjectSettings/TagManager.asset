@@ -41,5 +41,11 @@ TagManager:
   - name: Default
     uniqueID: 0
     locked: 0
+  - name: Fish
+    uniqueID: 128979201
+    locked: 0
+  - name: UI
+    uniqueID: 2093489053
+    locked: 0
   m_RenderingLayers:
   - Default

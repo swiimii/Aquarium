@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using Unity.VisualScripting;
 using UnityEngine;
@@ -31,12 +32,33 @@ public class FishSpawner : MonoBehaviour
 
         // Randomize Size
         newFish.transform.localScale = Vector3.one * Random.Range(0.3f, 1f);
-        newFish.transform.position += newFish.transform.forward * newFish.transform.localScale.z;
+        
         // Larger fish should appear behind smaller fish
+        newFish.transform.position += newFish.transform.forward * newFish.transform.localScale.z;
 
         // Randomize Hat
 
-        // Randomize Shader Count
+        // Randomize Modifier Count
+        var count = Random.Range(0, Fish.FISH_MODIFIER_MAX_COUNT );
+
+        // Randomize Chosen Modifiers
+        List<int> availableModifiers = new List<int>(Fish.FISH_MODIFIER_MAX_COUNT);
+        for( int i = 0; i < Fish.FISH_MODIFIER_MAX_COUNT; i++ ) availableModifiers.Add(i); // 1, 2, 3... 11 (or highest fish modifier)
+
+        List<bool> chosenModifiers = new List<bool>(Fish.FISH_MODIFIER_MAX_COUNT);
+        for( int i = 0; i < Fish.FISH_MODIFIER_MAX_COUNT; i++ ) chosenModifiers.Add(false); // false, false, false... (or highest fish modifier)
+
+        for(int i = 0; i < count; i++ )
+        {
+            int modIndex = Random.Range(0, Fish.FISH_MODIFIER_MAX_COUNT - i);
+            chosenModifiers[availableModifiers[modIndex]] = true;
+            availableModifiers.RemoveAt(modIndex);
+        }
+
+        // Randomize Texture Int (if implemented)
+        int textureIndex = 0;
+
+        newFish.GetComponent<Fish>().SetAllModifiers(chosenModifiers, textureIndex); 
 
         return newFish;
     }
@@ -50,6 +72,10 @@ public class FishSpawner : MonoBehaviour
             {
                 Fish.FishData fishData = JsonUtility.FromJson<Fish.FishData>(File.ReadAllText(file));
                 var newFish = Instantiate(fishPrefab);
+                if( fishData.modifiers.Count != 0 )
+                {
+                    newFish.GetComponent<Fish>().SetAllModifiers(fishData.modifiers, fishData.textureIndex);
+                }
                 var sr = newFish.GetComponent<SpriteRenderer>();
                 sr.color = fishData.color;
                 newFish.transform.localScale = fishData.size;
