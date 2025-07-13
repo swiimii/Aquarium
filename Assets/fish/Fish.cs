@@ -1,51 +1,119 @@
 using System.Collections.Generic;
-using NUnit.Framework;
 using System.Collections;
 using System.IO;
 using UnityEngine;
-using System.Net.NetworkInformation;
-using Unity.Burst.CompilerServices;
-using Unity.VisualScripting;
-using UnityEngine.Rendering.Universal;
+using Unity.Jobs;
+using Unity.Burst;
+using Unity.Collections;
 
 public class Fish : MonoBehaviour
 {
     private SpriteRenderer sr;
     private Animator anim;
+    private ParticleSystem ps;
+    private AudioSource asrc;
+
     [SerializeField] float targetSpeed = 1.5f;
     [SerializeField] Transform moveDirection;
     List<bool> modifiers;
-    int textureIndex=0;
+    int textureIndex = 0;
     Vector2 targetDirection;
     public bool isInStore = false;
+    public FishSkin skin = FishSkin.SillyFish;
+    [SerializeField] Sprite[] availableSkins;
+
     public string fishId;
+    public int rank = 1;
+    private int price = 0;
+
+    float scoreProgress = 0;
+    [SerializeField] AudioClip spawnSound;
+
 
     private void OnEnable()
     {
         sr = GetComponent<SpriteRenderer>();
         anim = GetComponent<Animator>();
+        ps = GetComponent<ParticleSystem>();
+        asrc = GetComponent<AudioSource>();
         StartCoroutine(SwitchDirection());
+
+        // reset transparency
+        sr.color = sr.color - Color.black * sr.color.a + Color.black * UITransparency.GameTransparency;
+    }
+
+    private void Start()
+    {
+        if(!isInStore)
+        {
+            PlaySound(spawnSound);
+        }
     }
 
     // Update is called once per frame
     void Update()
     {
-        if(!isInStore)
+        if( !isInStore )
         {
-            MoveFish();
+            var dt = Time.deltaTime;
+            MoveFish(dt);
             KeepFishOnScreen();
+            Score(dt);
         }
     }
 
-    void MoveFish()
+    void Score(float deltaTime)
+    {
+        // 2x rank per minute for scoring
+        scoreProgress += deltaTime * rank * 2 / 60;
+        if(scoreProgress > 1)
+        {
+            scoreProgress -= 1;
+            ScoreKeeper.IncrementScore(1);
+            PlaySound(asrc.clip);
+            ParticleSystem.MainModule ma = ps.main;
+
+            ma.startColor = Color.white - Color.black + Color.black * UITransparency.GameTransparency;
+            ps.Play();
+        }
+    }
+
+    void MoveFish( float deltaTime )
     {
         // Move Fish
-        var currentDirection = moveDirection.position - transform.position;
-        transform.position += targetSpeed * Time.deltaTime * currentDirection;
-        sr.flipX = currentDirection.x > 0;
-        var dt = Time.deltaTime;
-        anim.SetFloat("HorizontalDirection", targetDirection.x, 2f, dt);
-        anim.SetFloat("VerticalDirection", targetDirection.y, 2f, dt);
+        MoveFishJob job = new MoveFishJob()
+        {
+            moveDirection = moveDirection.position,
+            position = transform.position,
+            targetSpeed = targetSpeed,
+            deltaTime = deltaTime,
+            isFlipX = new NativeArray<bool>(1, Allocator.TempJob),
+            positionDiff = new NativeArray<Unity.Mathematics.float3>(1, Allocator.TempJob),
+        };
+
+        job.Schedule().Complete();
+        transform.position += (Vector3)job.positionDiff[0];
+        sr.flipX = job.isFlipX[0];
+        job.positionDiff.Dispose();
+        job.isFlipX.Dispose();
+        
+        anim.SetFloat("HorizontalDirection", targetDirection.x, 2f, deltaTime);
+        anim.SetFloat("VerticalDirection", targetDirection.y, 2f, deltaTime);
+    }
+
+    [BurstCompile]
+    private struct MoveFishJob : IJob
+    {
+        public Unity.Mathematics.float3 moveDirection, position;
+        public float targetSpeed, deltaTime;
+        public NativeArray<bool> isFlipX;
+        public NativeArray<Unity.Mathematics.float3> positionDiff;
+        public void Execute()
+        {
+            var currentDirection = moveDirection - position;
+            isFlipX[0] = currentDirection.x > 0;
+            positionDiff[0] = targetSpeed * deltaTime * currentDirection;
+        }
     }
 
     private void KeepFishOnScreen()
@@ -56,42 +124,73 @@ public class Fish : MonoBehaviour
 
         var fishWidth = sr.bounds.extents.x;
         var fishHeight = sr.bounds.extents.y;
-        transform.position = new Vector3(
-                                    Mathf.Clamp(transform.position.x, screenBottomLeft.x + fishWidth, screenTopRight.x - fishWidth),
-                                    Mathf.Clamp(transform.position.y, screenBottomLeft.y + fishHeight, screenTopRight.y - fishHeight),
-                                    transform.position.z);
+        var result = new NativeArray<Unity.Mathematics.float3>(1, Allocator.TempJob);
+        var job = new KeepFishOnScreenJob
+        {
+            fishWidth = fishWidth,
+            fishHeight = fishHeight,
+            screenBottomLeft = screenBottomLeft,
+            screenTopRight = screenTopRight,
+            fishPosition = transform.position,
+            outputPosition = result
+        };
+        job.Schedule().Complete();
+        transform.position = job.outputPosition[0];
+        result.Dispose();
+
     }
 
+    [BurstCompile]
+    private struct KeepFishOnScreenJob : IJob
+    {
+        public float fishWidth, fishHeight;
+        public Unity.Mathematics.float3 screenBottomLeft, screenTopRight, fishPosition;
+        public NativeArray<Unity.Mathematics.float3> outputPosition;
+
+        public void Execute()
+        {
+            // Consider switching to Unity.Mathematics.math.clamp()
+            outputPosition[0] = new Unity.Mathematics.float3(
+                                    Mathf.Clamp(fishPosition.x, screenBottomLeft.x + fishWidth, screenTopRight.x - fishWidth),
+                                    Mathf.Clamp(fishPosition.y, screenBottomLeft.y + fishHeight, screenTopRight.y - fishHeight),
+                                    fishPosition.z);
+        }
+    }
     // periodically change direction
     public IEnumerator SwitchDirection()
     {
         while(isActiveAndEnabled)
         {
-            // turn some amount of time between 5 and 10 seconds.
-            float turnTime = 4f + Random.value * 5f;
-            yield return new WaitForSeconds(turnTime);
-
-            float newY = Random.Range(-1, 2), newX = Random.Range(-1, 2);
+            float newY = UnityEngine.Random.Range(-1, 2), newX = UnityEngine.Random.Range(-1, 2);
             targetDirection = new Vector2(newY, newX);
+
+            // turn some amount of time between 5 and 10 seconds.
+            float turnTime = 4f + UnityEngine.Random.value * 5f;
+            yield return new WaitForSeconds(turnTime);
         }
     }
 
     private void OnMouseDown()
     {
         // Purchase fish
-        SaveFish();
-        SetPlayMode();
+        if( ScoreKeeper.Singleton.SpendPoints(price))
+        {
+            SaveFish();
+            SetPlayMode();
+        }
     }
 
     public struct FishData 
     {
         public Color color;
         public Vector3 size;
+        public FishSkin skin;
+        public int rank;
         public List<bool> modifiers;
         public int textureIndex;
     }
 
-    public const int FISH_MODIFIER_MAX_COUNT = 12;
+    public const int FISH_MODIFIER_MAX_COUNT = 10;
 
     // List of modifiers. Each modifier references an index
     // in the "modifiers" list wihtin FishData.
@@ -103,12 +202,42 @@ public class Fish : MonoBehaviour
         ChromaticAbberation=3, // 20. in shader
         Glitch=4,              // 21. in shader
         Shiny=5,               // 24. in shader
-        OverlayTexture=6,      // 26. in shader -- references textureIndex
-        Distortion=7,          // 39. in shader
-        WarpDistortion=8,      // 40. in shader
-        Twist=9,              // 41. in shader
-        FishEye=10,            // 44. in shader
-        Pinch=11,              // 45. in shader
+        Distortion=6,          // 39. in shader
+        WarpDistortion=7,      // 40. in shader
+        FishEye=8,            // 44. in shader
+        Pinch=9,              // 45. in shader
+    }
+
+    public enum FishSkin
+    { 
+        SillyFish=0,
+        PufferFish=1,
+        Shark=2,
+        Turtle=3,
+    }
+
+    // most likely to get a sillyfish
+    private FishSkin[] skinAvailability = {
+        FishSkin.SillyFish,
+        FishSkin.SillyFish,
+        FishSkin.SillyFish,
+        FishSkin.SillyFish,
+        FishSkin.SillyFish,
+        FishSkin.SillyFish,
+        FishSkin.PufferFish,
+        FishSkin.PufferFish,
+        FishSkin.Shark,
+        FishSkin.Shark,
+        FishSkin.Turtle,
+        
+    };
+    public FishSkin GetSkinFromIndex( int index ) => skinAvailability[index];
+    public int GetSkinEntropy() => skinAvailability.Length;
+
+    public void SetSkin(FishSkin skin)
+    {
+        this.skin = skin;
+        sr.sprite = availableSkins[(int)skin];
     }
 
     // All modifiers except OverlayTexture.
@@ -116,9 +245,7 @@ public class Fish : MonoBehaviour
             FishModifier.Negative, FishModifier.Pixelate,
             FishModifier.Hologram, FishModifier.ChromaticAbberation, FishModifier.Glitch,
             FishModifier.Shiny, FishModifier.Distortion, FishModifier.WarpDistortion,
-            FishModifier.Twist, FishModifier.FishEye, FishModifier.Pinch };
-
-
+            /*FishModifier.Twist,*/ FishModifier.FishEye, FishModifier.Pinch };
 
     public void SetAllModifiers(List<bool> modifiers, int textureIndex)
     {
@@ -134,11 +261,6 @@ public class Fish : MonoBehaviour
                 }
             }
         }
-
-        //if( this.modifiers[(int)FishModifier.OverlayTexture] )
-        //{
-        //    SetModifier( FishModifier.OverlayTexture, textureIndex );
-        //}
     }
 
     public void SetModifier( FishModifier modifier, int textureIndex=0 )
@@ -163,18 +285,11 @@ public class Fish : MonoBehaviour
             case FishModifier.Shiny:
                 sr.material.SetFloat("_ShineLocation", 0.291f);
                 break;
-            case FishModifier.OverlayTexture:
-                sr.material.SetFloat("_OverlayBlend", 0.864f);
-                // use textureIndex
-                break;
             case FishModifier.Distortion:
                 sr.material.SetFloat("_DistortAmount", .5f);
                 break;
             case FishModifier.WarpDistortion:
                 sr.material.SetFloat("_WarpStrength", 0.0243f);
-                break;
-            case FishModifier.Twist:
-                sr.material.SetFloat("_TwistUvAmount", 0.069f);
                 break;
             case FishModifier.FishEye:
                 sr.material.SetFloat("_FishEyeUvAmount", 0.237f);
@@ -190,7 +305,7 @@ public class Fish : MonoBehaviour
 
     private void SaveFish()
     {
-        FishData data = new FishData() { color = sr.color, size=transform.lossyScale, modifiers = this.modifiers, textureIndex=this.textureIndex };
+        FishData data = new FishData() { color = sr.color, size=transform.lossyScale, modifiers = this.modifiers, textureIndex=this.textureIndex, rank=this.rank, skin=skin };
         string fishFileName = Path.Combine(Helper.FISH_PATH, fishId.ToString() + ".json");
         if(!Directory.Exists(Helper.FISH_PATH))
         {
@@ -200,9 +315,10 @@ public class Fish : MonoBehaviour
         File.WriteAllText(Path.Combine(Helper.FISH_PATH, fishId.ToString() + ".json"), JsonUtility.ToJson(data));
     }
 
-    public void SetStoreMode()
+    public void SetStoreMode(int price)
     {
         isInStore = true;
+        this.price = price;
         GetComponent<Animator>().enabled = false;
         GetComponent<Collider2D>().enabled = true;
         sr.sortingLayerID = SortingLayer.NameToID("UI");
@@ -215,5 +331,13 @@ public class Fish : MonoBehaviour
         GetComponent<Collider2D>().enabled = false;
         sr.sortingLayerID = SortingLayer.NameToID("Fish");
         transform.parent = null;
+        PlaySound(spawnSound);
+    }
+
+    public void PlaySound(AudioClip clip)
+    {
+        asrc.pitch = Random.Range(.6f, 1.5f);
+        asrc.PlayOneShot(clip);
     }
 }
+

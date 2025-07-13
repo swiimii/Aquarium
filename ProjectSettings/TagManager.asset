@@ -44,6 +44,9 @@ TagManager:
   - name: Fish
     uniqueID: 128979201
     locked: 0
+  - name: Coins
+    uniqueID: 3179822007
+    locked: 0
   - name: UI
     uniqueID: 2093489053
     locked: 0

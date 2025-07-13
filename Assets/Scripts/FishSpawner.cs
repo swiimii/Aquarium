@@ -1,7 +1,8 @@
 using System.Collections.Generic;
 using System.IO;
-using Unity.VisualScripting;
 using UnityEngine;
+using System.Collections;
+
 
 public class FishSpawner : MonoBehaviour
 {
@@ -12,15 +13,15 @@ public class FishSpawner : MonoBehaviour
         Singleton = this;
 
         // Spawn all saved fish
-        SpawnSavedFishes();
+        StartCoroutine(SpawnSavedFishes());
     }
 
     public void SpawnFish()
     {
-        GenerateFish();
+        GenerateFish(0, Fish.FISH_MODIFIER_MAX_COUNT);
     }
 
-    public GameObject GenerateFish()
+    public GameObject GenerateFish(int minModifiers, int maxModifiers)
     {
         var newFish = Instantiate(fishPrefab);
         var sr = newFish.GetComponent<SpriteRenderer>();
@@ -39,7 +40,7 @@ public class FishSpawner : MonoBehaviour
         // Randomize Hat
 
         // Randomize Modifier Count
-        var count = Random.Range(0, Fish.FISH_MODIFIER_MAX_COUNT );
+        var count = Random.Range(minModifiers, maxModifiers);
 
         // Randomize Chosen Modifiers
         List<int> availableModifiers = new List<int>(Fish.FISH_MODIFIER_MAX_COUNT);
@@ -58,33 +59,46 @@ public class FishSpawner : MonoBehaviour
         // Randomize Texture Int (if implemented)
         int textureIndex = 0;
 
-        newFish.GetComponent<Fish>().SetAllModifiers(chosenModifiers, textureIndex); 
+        var fishComp = newFish.GetComponent<Fish>();
+        fishComp.SetAllModifiers(chosenModifiers, textureIndex);
+
+        // Randomize skin
+        int skinIndex = Random.Range(0, fishComp.GetSkinEntropy());
+        var selectedSkin = fishComp.GetSkinFromIndex(skinIndex);
+        Debug.Log(skinIndex);
+        fishComp.SetSkin(selectedSkin);
 
         return newFish;
     }
 
-    public void SpawnSavedFishes()
+    public IEnumerator SpawnSavedFishes()
     {
         var files = Directory.EnumerateFiles(Helper.FISH_PATH);
+        float timeBetweenFishes = .2f;
         foreach( var file in files )
         {
             try
             {
                 Fish.FishData fishData = JsonUtility.FromJson<Fish.FishData>(File.ReadAllText(file));
-                var newFish = Instantiate(fishPrefab);
+                var fishObj = Instantiate(fishPrefab);
+                var fishComp = fishObj.GetComponent<Fish>();
+                fishComp.rank = Mathf.Max(fishData.rank, 1);
+                fishComp.SetSkin( fishData.skin );
                 if( fishData.modifiers.Count != 0 )
                 {
-                    newFish.GetComponent<Fish>().SetAllModifiers(fishData.modifiers, fishData.textureIndex);
+                    fishObj.GetComponent<Fish>().SetAllModifiers(fishData.modifiers, fishData.textureIndex);
                 }
-                var sr = newFish.GetComponent<SpriteRenderer>();
+                var sr = fishObj.GetComponent<SpriteRenderer>();
                 sr.color = fishData.color;
-                newFish.transform.localScale = fishData.size;
-                newFish.transform.position += newFish.transform.forward * newFish.transform.localScale.z;
+                fishObj.transform.localScale = fishData.size;
+                fishObj.transform.position += fishObj.transform.forward * fishObj.transform.localScale.z;
             }
             catch(System.Exception e )
             {
                 Debug.LogException(e);
             }
+
+            yield return new WaitForSeconds(timeBetweenFishes);
         }
     }
 }

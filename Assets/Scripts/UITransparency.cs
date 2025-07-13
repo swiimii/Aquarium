@@ -28,11 +28,24 @@ public class UITransparency : MonoBehaviour
 
     private void SetAllTransparencies()
     {
-        var renderers = FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None);
         float transparencyOption = transparencyOptions[currTransparency];
+        
+        var renderers = FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None);
         foreach( var sr in renderers )
         {
             sr.color = new Color(sr.color.r, sr.color.g, sr.color.b, transparencyOption);
+        }
+
+        var tmp_texts = FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None);
+        foreach( var txt in tmp_texts )
+        {
+            txt.color = new Color(txt.color.r, txt.color.g, txt.color.b, transparencyOption);
+        }
+
+        var images = FindObjectsByType<UnityEngine.UI.Image>(FindObjectsSortMode.None);
+        foreach( var img in images )
+        {
+            img.color = new Color(img.color.r, img.color.g, img.color.b, transparencyOption);
         }
     }
 }
