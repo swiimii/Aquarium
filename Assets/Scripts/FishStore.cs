@@ -24,6 +24,15 @@ public class FishStore : MonoBehaviour
 
         if( generatedStore != timeSeed )
         {
+            // Remove old store
+            foreach( var oldFish in FindObjectsByType<Fish>(FindObjectsSortMode.None) )
+            {
+                if(oldFish.isInStore )
+                {
+                    Destroy(oldFish.gameObject);
+                }
+            }
+
             // generate a new store!
             Random.InitState(timeSeed);
             for( int bowlIndex = 0; bowlIndex < storeFishBowls.Count; bowlIndex++ )
