@@ -73,7 +73,8 @@ public class Fish : MonoBehaviour
             PlaySound(asrc.clip);
             ParticleSystem.MainModule ma = ps.main;
 
-            ma.startColor = Color.white - Color.black + Color.black * UITransparency.GameTransparency;
+            // Decrease coin transparency faster -- it's far too noticeable when it's not the case.
+            ma.startColor = new Color( ma.startColor.color.r, ma.startColor.color.g, ma.startColor.color.b, 0 ) + Color.black * UITransparency.GameTransparency * UITransparency.GameTransparency;
             ps.Play();
         }
     }
@@ -305,7 +306,12 @@ public class Fish : MonoBehaviour
 
     private void SaveFish()
     {
-        FishData data = new FishData() { color = sr.color, size=transform.lossyScale, modifiers = this.modifiers, textureIndex=this.textureIndex, rank=this.rank, skin=skin };
+        FishData data = new FishData() { 
+            color = new Color(sr.color.r, sr.color.g, sr.color.b, 1), // ensure we don't save the temporary transparency from game settings.
+            size=transform.lossyScale,
+            modifiers = this.modifiers,
+            textureIndex=this.textureIndex,
+            rank=this.rank, skin=skin };
         string fishFileName = Path.Combine(Helper.FISH_PATH, fishId.ToString() + ".json");
         if(!Directory.Exists(Helper.FISH_PATH))
         {
