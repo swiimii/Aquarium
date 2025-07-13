@@ -3,17 +3,21 @@ using UnityEngine;
 
 public class BowlMenu : MonoBehaviour
 {
-    [SerializeField] GameObject menuContainer;
+    [SerializeField] List<GameObject> mainMenus;
     [SerializeField] List<GameObject> submenus;
 
     public void ToggleMenu()
     {
-        menuContainer.SetActive(!menuContainer.activeInHierarchy);
-        if( menuContainer.GetComponent<SpriteRenderer>() )
+        foreach( var menuContainer in mainMenus )
         {
-            var sr = menuContainer.GetComponent<SpriteRenderer>();
 
-            sr.color = new Color(sr.color.r, sr.color.g, sr.color.b, UITransparency.GameTransparency);
+            menuContainer.SetActive(!menuContainer.activeInHierarchy);
+            if( menuContainer.GetComponent<SpriteRenderer>() )
+            {
+                var sr = menuContainer.GetComponent<SpriteRenderer>();
+
+                sr.color = new Color(sr.color.r, sr.color.g, sr.color.b, UITransparency.GameTransparency);
+            }
         }
         
         foreach (GameObject menu in submenus)
@@ -26,4 +30,5 @@ public class BowlMenu : MonoBehaviour
     {
         Application.Quit();
     }
+
 }
