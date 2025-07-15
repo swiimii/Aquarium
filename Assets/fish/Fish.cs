@@ -215,12 +215,11 @@ public class Fish : MonoBehaviour
         PufferFish=1,
         Shark=2,
         Turtle=3,
+        SwordFish=4,
     }
 
     // most likely to get a sillyfish
     private FishSkin[] skinAvailability = {
-        FishSkin.SillyFish,
-        FishSkin.SillyFish,
         FishSkin.SillyFish,
         FishSkin.SillyFish,
         FishSkin.SillyFish,
@@ -230,7 +229,10 @@ public class Fish : MonoBehaviour
         FishSkin.Shark,
         FishSkin.Shark,
         FishSkin.Turtle,
-        
+        FishSkin.Turtle,
+        FishSkin.SwordFish,
+        FishSkin.SwordFish,
+
     };
     public FishSkin GetSkinFromIndex( int index ) => skinAvailability[index];
     public int GetSkinEntropy() => skinAvailability.Length;

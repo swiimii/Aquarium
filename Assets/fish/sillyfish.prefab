@@ -115,6 +115,7 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 18f3fd0bc7716f84f8175b2f0e903842, type: 3}
   - {fileID: 21300000, guid: 783501fa3f2abba4b86bb28602cd3bad, type: 3}
   - {fileID: 21300000, guid: f3418e0be025fb64e94d4d53dc341fa5, type: 3}
+  - {fileID: 21300000, guid: 39ad2417d1d56d24c9f34a133012d15d, type: 3}
   fishId: 
   rank: 1
   spawnSound: {fileID: 8300000, guid: 6974bee322640c040b1c055406b26be5, type: 3}
