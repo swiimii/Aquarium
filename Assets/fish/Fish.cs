@@ -216,6 +216,7 @@ public class Fish : MonoBehaviour
         Shark=2,
         Turtle=3,
         SwordFish=4,
+        MechaMinnow = 5
     }
 
     // most likely to get a sillyfish
@@ -232,7 +233,7 @@ public class Fish : MonoBehaviour
         FishSkin.Turtle,
         FishSkin.SwordFish,
         FishSkin.SwordFish,
-
+        FishSkin.MechaMinnow,
     };
     public FishSkin GetSkinFromIndex( int index ) => skinAvailability[index];
     public int GetSkinEntropy() => skinAvailability.Length;
